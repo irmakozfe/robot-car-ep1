@@ -1,35 +1,3 @@
-- [ ] Guideline 1 
-  - [ ] The initial value of the compass is read from the setup function;
-  - [ ] The offset is being well calculated ( 0/360 - initial_value);
-  - [ ] The offset calculation is dynamic (no hardcoded values);
-  - [ ] Ensure that North reads close to 0/360; East 90; West 270 and South 180;
-- [ ] Guideline 2
-  - [ ] There is a textbox in the webpage to insert the desired speed;
-  - [ ] The speed value is sent to the car via UART;
-  - [ ] Warning or popup next to the box if the input is incorrect;
-  - [ ] Distances were changed to 10 cm and 50 cm;
-  - [ ] There are buttons working for find East, West and South;
-
-- [ ] Guideline 3
-  - [ ] The code is all into one program;
-  - [ ] Direction and speed should change depending on how you use the joystick;
-  - [ ] Driving via ESP should work;
-  - [ ] When the joystick is pressed, the way of driving the car should change (ESP or joystick);
-  - [ ] Printing onto LCD:
-    - [ ] The current mode of driving the car (ESP/joystick); 
-    - [ ] Compass degree and direction onto LCD (both modes);
-    - [ ] Pulse counts and distances travelled onto LCD (for both wheels and for both modes);
-
-- [ ] Guideline 4
-  - [ ] There is an error handling in the code;
-  - [ ] All the lines related to error handling commented with  "// ERROR handling";
-
-- [ ] Guideline 5
-  - [ ] The code is clean and has no unnecessary parts;
-  - [ ] The code is divided into separate functions (ex.:drive, turn, etc.);
-  - [ ] The code uses sensible variable names;
-  - [ ] The code has comments explaining the key parts of it;
-
 - [ ] General Guidelines
   - [ ] Build quality: The car does not have any loose/hanging parts and does not fall over easily;
   - [ ] Wiring quality: The wiring is done neatly, there is next to no extra length on the wires, and they don’t protrude upwards in a chaotic manner;
@@ -62,8 +30,38 @@
 - [ ] Being late for groups presentation time:
   - [ ] - 5p
 
+---------------------------------------------------------------------------------------------------------------------------------------------
+
+- [ ] Guideline 1 
+  - [ ] The initial value of the compass is read from the setup function;
+  - [ ] The offset is being well calculated ( 0/360 - initial_value);
+  - [ ] The offset calculation is dynamic (no hardcoded values);
+  - [ ] Ensure that North reads close to 0/360; East 90; West 270 and South 180;
+- [ ] Guideline 2
+  - [ ] There is a textbox in the webpage to insert the desired speed;
+  - [ ] The speed value is sent to the car via UART;
+  - [ ] Warning or popup next to the box if the input is incorrect;
+  - [ ] Distances were changed to 10 cm and 50 cm;
+  - [ ] There are buttons working for find East, West and South;
+
+- [ ] Guideline 3
+  - [ ] The code is all into one program;
+  - [ ] Direction and speed should change depending on how you use the joystick;
+  - [ ] Driving via ESP should work;
+  - [ ] When the joystick is pressed, the way of driving the car should change (ESP or joystick);
+  - [ ] Printing onto LCD:
+    - [ ] The current mode of driving the car (ESP/joystick); 
+    - [ ] Compass degree and direction onto LCD (both modes);
+    - [ ] Pulse counts and distances travelled onto LCD (for both wheels and for both modes);
+
+- [ ] Guideline 4
+  - [ ] There is an error handling in the code;
+  - [ ] All the lines related to error handling commented with  "// ERROR handling";
+
+- [ ] Guideline 5
+  - [ ] The code is clean and has no unnecessary parts;
+  - [ ] The code is divided into separate functions (ex.:drive, turn, etc.);
+  - [ ] The code uses sensible variable names;
+  - [ ] The code has comments explaining the key parts of it;
 
 
-
-
-  
