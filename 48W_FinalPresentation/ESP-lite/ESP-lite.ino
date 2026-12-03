@@ -43,6 +43,17 @@ void setup() {
   server.on("/compass", handleCompass); 
   server.on("/find", handleDirection);               // When requesting URL "/compass", call the handleCompass function
 
+  // code
+
+  server.on("/speed", handleSpeed); 
+  server.on("/setNorth", handleSetNorth); 
+
+
+  
+
+  // end of code
+
+
 
   //  If someone tries to access a URL that does not exist (e.g. due to a typo), call the handleNotFound function
   server.onNotFound(handleNotFound);
@@ -80,10 +91,28 @@ void handleCompass() {
   server.send(200);
 }
 
+// direction
 void handleDirection() {
   if (server.hasArg("direction")) {
     String dir = server.arg("direction");
     Serial.println("find:" + dir);
+  }
+  server.send(200);
+}
+
+//speed
+void handleSpeed() {
+  if (server.hasArg("value")) {
+    String speedValue = server.arg("value");
+    Serial.println("Speed:" + speedValue);
+  }
+  server.send(200);
+}
+
+void handleSetNorth() {
+  if (server.hasArg("angle")) {
+    String angleValue = server.arg("angle");
+    Serial.println("set:North");  
   }
   server.send(200);
 }
