@@ -32,18 +32,23 @@ function setNorth() {
 	const angle = Number(slider.value) || 0;
 	northAngle = angle;
 
-	fetch(`/find?direction=north&angle=${northAngle}`);
+	fetch(`/setNorth?angle=${northAngle}`);
 	console.log("setNorth:", northAngle);
 }
 
 // Function to send the desired speed
 function sendSpeed(speed) {
-	const numericSpeed = Number(speed);
+	const input = document.getElementById('speedInput');
+	let numericSpeed = Number(speed);
 
 	if(Number.isNaN(numericSpeed)) {
 		return;
 	}
 
+	numericSpeed = Math.round(numericSpeed);
+	numericSpeed = Math.min(255, Math.max(0, numericSpeed));
+
+	input.value = numericSpeed;
 	fetch(`/speed?value=${numericSpeed}`);
 	console.log("setSpeed:", numericSpeed);
 }
