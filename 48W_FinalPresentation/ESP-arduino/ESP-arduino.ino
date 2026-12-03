@@ -3,15 +3,21 @@
 #include <string.h>
 
 #define CMPS14_address 0x60
-#define CompH 0x02 
-#define CompL 0x03
+#define CMPS14_version 0x00
+#define CMPS14_CompH 0x02 
+#define CMPS14_CompL 0x03
 
+// MOTOR + ENCODER
 #define Motor_forward    0
 #define Motor_return     1
 #define Motor_L_dir_pin  7
 #define Motor_R_dir_pin  8
 #define Motor_L_pwm_pin  9
 #define Motor_R_pwm_pin  10
+
+const int ENC_PIN = 3;
+int targetSpeed = 255;
+
 
 // ENUMS
 enum Command { CMD_NONE, CMD_TURN, CMD_MOVE, 
@@ -45,30 +51,9 @@ Direction parseDirection(const String& s) {
   return DIR_NONE;
 }
 
-// COMMANDS
-char line[40];
-uint8_t len = 0;
-void pollSerial() {
-  while (Serial.available() > 0) {
-    char c = Serial.read();
-    if (c == '\r') continue;
-    if (c == '\n') {
-      line[len] = '\0';
-      if (len > 0) handleLine(line);
-      len = 0;
-    } else if (len < sizeof(line) - 1) {
-      line[len++] = c;
-    }
-  }
-}
-
 // LCD
 LiquidCrystal lcd(37, 36, 35, 34, 33, 32);
 unsigned long lastLcdPrint = 0;
-
-// MOTOR + ENCODER
-int targetSpeed = 255;
-const int ENC_PIN = 3;
 
 //JoyStick (js)
 const int JS_X = A8;
@@ -82,9 +67,12 @@ int angleTol = 4;
 
 // RunTime States
 float compassOffset = 0;
-bool jsControl = true;
+bool jsControl = false;
 bool prevJsControl = true;
 
+// ### Functions ###########################################################################################################################
+
+// Get pulses per cm
 float getPpcm(int speed) {
   return 49.62 + 182.16 * exp(-0.021354 * speed);
 }
@@ -97,6 +85,8 @@ volatile unsigned long pulseCount = 0;
 void isrEncoder() {
   pulseCount++;
 }
+
+void printLines(const String (&lines)[3]);
 
 void setup() {
   Serial.begin(9600);
@@ -129,7 +119,8 @@ void setup() {
 
   Serial.println("Write something to the serial monitor.");
 }
-  
+
+// Read Register
 uint8_t readReg(uint8_t addr) {
   Wire.beginTransmission(CMPS14_address);
   Wire.write(addr);
@@ -141,11 +132,27 @@ uint8_t readReg(uint8_t addr) {
   }
 }
 
-float getCompDegree(){
+bool compassConnected() {
+  uint8_t version = readReg(CMPS14_version);
+  //Serial.print("Compass Version: ");
+  //Serial.println(version);
+  return version > 0 && version < 255; // 0 | 255 is no real chip
+}
+
+float getCompDegree(){ // ERROR handling
+  if (!compassConnected()) { // ERROR handling
+    printLines({"ERROR: Compass not  ", // ERROR handling
+                "connected anymore   ", // ERROR handling
+                "                    "}); // ERROR handling
+    delay(5000);
+    jsControl = true; // ERROR handling
+    return -1; // ERROR handling
+  }
+
   uint16_t rawValue;
 
-  rawValue = readReg(CompH) << 8;
-  rawValue |= readReg(CompL);
+  rawValue = readReg(CMPS14_CompH) << 8;
+  rawValue |= readReg(CMPS14_CompL);
 
   return ((float) rawValue) / 10;
 }
@@ -158,7 +165,12 @@ float normalize(int raw, bool invert) {
 
 void handleLine(const String& text) {
   int colon_pos = text.indexOf(':');
-  if (colon_pos < 0) { Serial.println("ERR: no ':'"); return; }
+  if (colon_pos < 0) { // ERROR handling
+    printLines({"ERROR: No : in      ", // ERROR handling
+                "command line        ", // ERROR handling
+                "                    "}); // ERROR handling
+    return; // ERROR handling
+    } // ERROR handling
 
   String commandString = text.substring(0, colon_pos);
   String arg = text.substring(colon_pos + 1);
@@ -191,10 +203,15 @@ void handleLine(const String& text) {
       lcd.print("find ");
       lcd.print(arg);
       Direction d = parseDirection(arg);
-      if (d == DIR_NONE) {
-        Serial.println("ERR: direction");
-        break;
+
+      if (d == DIR_NONE) { // ERROR handling
+        printLines({"ERROR: Direction    ", // ERROR handling
+                    "argument is not     ", // ERROR handling
+                    "valid!              "}); // ERROR handling
+        break; // ERROR handling
       }
+      Serial.print("Direction: ");
+      Serial.println(d);
       turnCar((float)d);
       break;
     }
@@ -202,17 +219,27 @@ void handleLine(const String& text) {
       lcd.print(" > SET");
       if (arg.equalsIgnoreCase("North")) {
         lcd.setCursor(0, 1);
-        lcd.print("set North");
+        lcd.print("set current position");
+        lcd.setCursor(0, 2);
+        lcd.print("as North");
         // set:North overrides compassOffset [0,360]
-        compassOffset = getCompDegree();
+        float compDegree = getCompDegree();
+        if (compDegree < 0) return;
+        compassOffset = compDegree;
       } else if (arg.length() > 0 && (isDigit(arg[0]) || arg[0] == '-')) {
         lcd.setCursor(0, 1);
-        lcd.print("set Speed to ");
+        lcd.print("Received Speed:");
         lcd.print(arg);
         // set:<int> overrides the target speed
         targetSpeed = constrain(arg.toInt(), 0, 255);
+        lcd.setCursor(0, 2);
+        lcd.print("set Speed to ");
+        lcd.print(targetSpeed);
+
       } else {
-        Serial.println("ERR: set needs North or a number");
+        printLines({"ERROR: set argument ", // ERROR handling
+                    "not valid. Give     ", // ERROR handling
+                    "North or a number ! "}); // ERROR handling
       }
       break;
     }
@@ -222,7 +249,9 @@ void handleLine(const String& text) {
       lcd.print(arg);
       break;
     default:
-      Serial.println("ERR: unknown command");
+      printLines({"ERROR:              ", // ERROR handling
+                  "unknown command!    ", // ERROR handling
+                  "                    "}); // ERROR handling
   }
 }
 
@@ -278,12 +307,13 @@ void stopMotors() {
 
 void turnBy(float degrees) {
   float prev = getCompDegree();   // raw reading, no offset needed
+  if (prev < 0) return;
   float turned = 0;               // total rotation so far, not wrapped
   unsigned long start = millis();
 
   lcd.setCursor(0, 1);
-  lcd.print("Start Deg: ");
-  lcd.print(prev);
+  lcd.print("Turn: ");
+  lcd.print(degrees);
 
   while (true) {
     float now = getCompDegree();
@@ -300,19 +330,29 @@ void turnBy(float degrees) {
     lcd.print("Turned: ");
     lcd.print(turned);
     lcd.print("    ");
+    lcd.setCursor(0, 3);
+    lcd.print("Remaining: ");
+    lcd.print(remaining);
+    lcd.print("    ");  
 
     setMotorsTurn(remaining);
 
-    if (millis() - start > 15000) {   // safety timeout
-      Serial.println("ERR: turn timeout");
-      break;
+    // Safety timeout
+    if (millis() - start > 15000) { // ERROR handling
+      printLines({"ERROR: Turn timeout!", // ERROR handling
+                  "                    ", // ERROR handling
+                  "                    "}); // ERROR handling
+      break; // ERROR handling
     }
   }
   stopMotors();
 }
 
 void turnCar(float target) {
-  float deg  = fmod(getCompDegree() - compassOffset + 360, 360.0);
+  float compDegree = getCompDegree();
+  if (compDegree < 0) return;
+
+  float deg  = fmod(compDegree - compassOffset + 360, 360.0);
   float diff = fmod(target - deg + 540, 360.0) - 180;   // -180..180
   turnBy(diff);
 }
@@ -336,6 +376,7 @@ void loop() {
     int jsValueX = analogRead(JS_X);
     int jsValueY = analogRead(JS_Y);
 
+    // TODO: Check if necessary
     if (jsValueX == jsValues[0] &&
         jsValueY == jsValues[1]) {
       return;
@@ -345,6 +386,7 @@ void loop() {
     float xNormalized = normalize(jsValueX, true);
     float yNormalized = normalize(jsValueY, true);
 
+    // Arcade function
     float left  = yNormalized + xNormalized;
     float right = yNormalized - xNormalized;
     float maxMag = fmaxf(fabsf(left), fmaxf(fabsf(right), 1.0f));
@@ -413,5 +455,15 @@ void lcdJs(float xN, float yN) {
     lcd.print("Y: ");
     lcd.print(yN * 100);
     lcd.print(" %");
+  }
+}
+
+// Prints 3 lines on rows 1 to 3 of the 20x4 LCD
+void printLines(const String (&lines)[3]) {
+  for (int i = 0; i < 3; i++) {
+    String line = lines[i];
+    while (line.length() < 20) line += ' ';
+    lcd.setCursor(0, i + 1);
+    lcd.print(line.substring(0, 20));
   }
 }
