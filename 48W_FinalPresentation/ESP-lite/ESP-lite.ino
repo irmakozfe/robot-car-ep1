@@ -2,9 +2,17 @@
 #include <ESP8266WebServer.h>   // Library to create and manage a web server
 #include <FS.h>                 // Library for working with file systems (SPIFFS)
 
-const char* ssid = "Titenet-IoT";         // Wi-Fi network name (SSID)
-const char* password = "7kDtaphg";  // Wi-Fi network password
+#include <EEPROM.h> // ERROR handling: For storing the IP address permanently.
 
+const int eeprom_size = 4;  // ERROR handling
+const int ip_eeprom_address = 0; // ERROR handling
+
+// Wi-Fi network password
+
+const char* ssid = "Titenet-IoT";     
+const char* password = "7kDtaphg";
+
+// const char* ssid = "iPhone von Max (2)";  const char* password = "ReinholdMessner"; test for ERROR handling 
 
 ESP8266WebServer server(80);    // Create an instance of the WebServer on port 80 (default HTTP port)
 
@@ -25,8 +33,9 @@ void setup() {
   while (WiFi.status() != WL_CONNECTED) {   // Wait in a loop until the connection is successful
     delay(500);
     Serial.println(WiFi.status());  
-  } Serial.println("\nIP address: " + WiFi.localIP().toString()); // Print the IP address of the ESP8266 when connected
+  }
 
+  checkIPChange(); // ERROR handling
 
   // Set up the web pages (URLS) and files that the server will show/use when someone visits the site
   server.serveStatic("/", SPIFFS, "/index.html");             // Serves and shows the main webpage (HTML file) when someone visits the home page
@@ -61,6 +70,7 @@ void setup() {
 
   // Start the web server
   server.begin();
+    Serial.println("Web server started");
 }
 
 
@@ -104,7 +114,7 @@ void handleDirection() {
 void handleSpeed() {
   if (server.hasArg("value")) {
     String speedValue = server.arg("value");
-    Serial.println("Speed:" + speedValue);
+    Serial.println("set:" + speedValue);
   }
   server.send(200);
 }
@@ -116,3 +126,40 @@ void handleSetNorth() {
   }
   server.send(200);
 }
+
+
+// ERROR handling: Method checkIPChange() reads the IP address saved in EEPROM at the last boot/reset and compares it with the current one.
+// If the IP has changed or nothing is saved yet, a notification is printed and the new IP is saved to EEPROM.
+void checkIPChange(){  // ERROR handling
+  IPAddress initialIPAddress= IPAddress(255,255,255,255); // ERROR handling
+  IPAddress emptyIPAddress = IPAddress(0,0,0,0); // ERROR handling
+  IPAddress current = WiFi.localIP(); // ERROR handling
+  
+  EEPROM.begin(eeprom_size); // ERROR handling
+
+  uint32_t storedValue; // ERROR handling
+
+  EEPROM.get(ip_eeprom_address, storedValue); // ERROR handling
+  IPAddress storedIP(storedValue); // ERROR handling
+
+   if (storedIP == initialIPAddress || storedIP == emptyIPAddress) { // ERROR handling
+    Serial.println("First boot, IP: " + current.toString());  // ERROR handling
+  } else if (storedIP != current){ // ERROR handling
+    Serial.println("Warning: IP address changed from " + storedIP.toString() + " to " + current.toString());  // ERROR handling 
+  }else { // ERROR handling
+    Serial.println("Stored IP address matches with the current: " + current.toString()); // ERROR handling
+    EEPROM.end(); // ERROR handling
+    return; // ERROR handling
+  } // ERROR handling
+
+  EEPROM.put(ip_eeprom_address, (uint32_t) current); // ERROR handling
+
+  if (EEPROM.commit()){ // ERROR handling
+    Serial.println("New IP address saved to EEPROM: " + current.toString());   // ERROR handling
+  }else { // ERROR handling
+    Serial.println("Error: Saving IP to EEPROM failed!"); // ERROR handling
+  } // ERROR handling
+
+  EEPROM.end(); // ERROR handling
+
+} // ERROR handling
