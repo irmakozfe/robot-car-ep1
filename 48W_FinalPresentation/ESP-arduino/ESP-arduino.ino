@@ -16,27 +16,32 @@
 // ENUMS
 enum Command { CMD_NONE, CMD_TURN, CMD_MOVE, 
   CMD_FIND, CMD_SET, CMD_LCD };
-enum Direction { DIR_NONE, DIR_NORTH, DIR_EAST, 
-  DIR_SOUTH, DIR_WEST };
+enum Direction { 
+  DIR_NONE = -1, 
+  DIR_NORTH = 0, 
+  DIR_EAST = 90, 
+  DIR_SOUTH = 180, 
+  DIR_WEST= 270 
+};
 
 // ENUM ASSIGNMENT
-struct CmdName { const char* name; Command cmd; };
+struct CmdName { String name; Command cmd; };
 const CmdName cmdTable[] = {
   {"Turn", CMD_TURN}, {"Move", CMD_MOVE}, {"find", CMD_FIND},
   {"set", CMD_SET},   {"LCD", CMD_LCD}
 };
-struct DirName { const char* name; Direction dir; };
+struct DirName { String name; Direction dir; };
 const DirName dirTable[] = {
   {"North", DIR_NORTH}, {"East", DIR_EAST},
   {"South", DIR_SOUTH}, {"West", DIR_WEST}
 };
 
-Command parseCommand(const char* s) {
-  for (auto &e : cmdTable) if (strcasecmp(s, e.name) == 0) return e.cmd;
+Command parseCommand(const String& s) {
+  for (auto &e : cmdTable) if (s.equalsIgnoreCase(e.name)) return e.cmd;
   return CMD_NONE;
 }
-Direction parseDirection(const char* s) {
-  for (auto &e : dirTable) if (strcasecmp(s, e.name) == 0) return e.dir;
+Direction parseDirection(const String& s) {
+  for (auto &e : dirTable) if (s.equalsIgnoreCase(e.name)) return e.dir;
   return DIR_NONE;
 }
 
@@ -62,7 +67,7 @@ LiquidCrystal lcd(37, 36, 35, 34, 33, 32);
 unsigned long lastLcdPrint = 0;
 
 // MOTOR + ENCODER
-const int targetSpeed = 255;
+int targetSpeed = 255;
 const int ENC_PIN = 3;
 
 //JoyStick (js)
@@ -152,34 +157,58 @@ float normalize(int raw, bool invert) {
 }
 
 void handleLine(const String& text) {
-  char* colon = strchr(text, ':');
-  if (!colon) { Serial.println("ERR: no ':'"); return; }
-  *colon = '\0';                    // text is now the command name
-  char* arg = colon + 1;            // everything after the colon
+  int colon_pos = text.indexOf(':');
+  if (colon_pos < 0) { Serial.println("ERR: no ':'"); return; }
 
-  switch (parseCommand(text)) {
+  String commandString = text.substring(0, colon_pos);
+  String arg = text.substring(colon_pos + 1);
+  arg.trim();
+
+  if (millis() - lastLcdPrint > 200) {
+    lastLcdPrint = millis();
+    lcd.clear();
+    lcd.setCursor(0,0);
+    lcd.print("Command Mode");
+  }
+
+  switch (parseCommand(commandString)) {
     case CMD_TURN: {
-      int degrees = atoi(arg);
-      // run the turn code
+      lcd.print(" > TURN");
+      int degrees = constrain(arg.toInt(), -360, 360);
+      turnBy(degrees);
       break;
     }
     case CMD_MOVE: {
-      int distInCm = atoi(arg);
-      float ppcm = getPpcm(targetSpeed);
-      float distInPulses = abs(distInCm) * ppcm;
-      move(distInPulses)
+     lcd.print(" > MOVE");
+     int distInCm = arg.toInt();
+
+      moveCar(distInCm);
       break;
     }
     case CMD_FIND: {
+      lcd.print(" > FIND");
+      lcd.setCursor(0, 1);
+      lcd.print("find ");
+      lcd.print(arg);
       Direction d = parseDirection(arg);
-      if (d == DIR_NONE) Serial.println("ERR: direction");
+      if (d == DIR_NONE) {
+        Serial.println("ERR: direction");
+        break;
+      }
+      turnCar((float)d);
       break;
     }
     case CMD_SET: {
+      lcd.print(" > SET");
       if (arg.equalsIgnoreCase("North")) {
+        lcd.setCursor(0, 1);
+        lcd.print("set North");
         // set:North overrides compassOffset [0,360]
         compassOffset = getCompDegree();
       } else if (arg.length() > 0 && (isDigit(arg[0]) || arg[0] == '-')) {
+        lcd.setCursor(0, 1);
+        lcd.print("set Speed to ");
+        lcd.print(arg);
         // set:<int> overrides the target speed
         targetSpeed = constrain(arg.toInt(), 0, 255);
       } else {
@@ -188,6 +217,7 @@ void handleLine(const String& text) {
       break;
     }
     case CMD_LCD:
+      lcd.print(" > LCD");
       lcd.setCursor(0, 1);
       lcd.print(arg);
       break;
@@ -196,10 +226,13 @@ void handleLine(const String& text) {
   }
 }
 
-void move(int pulses) {
+void moveCar(int distInCm) {
+  float ppcm = getPpcm(targetSpeed);
+  float distInPulses = abs(distInCm) * ppcm;
+  
   long startEncCount = pulseCount;
-  long targetEncCount = startEncCount + pulses;
-  if (distInCm > 0) {
+  long targetEncCount = startEncCount + distInPulses;
+  if (distInCm >= 0) {
     digitalWrite(Motor_L_dir_pin, Motor_forward);
     digitalWrite(Motor_R_dir_pin, Motor_forward);
   } else {
@@ -209,23 +242,79 @@ void move(int pulses) {
   analogWrite(Motor_L_pwm_pin, targetSpeed);
   analogWrite(Motor_R_pwm_pin, targetSpeed);
 
-  // Print
-  lcd.clear();
+  // PRINT
   lcd.setCursor(0,1);
   lcd.print("Dist (cm):");
   lcd.print(distInCm);
-  lcd.setCursor(0,4);
+  lcd.setCursor(0,3);
   lcd.print("TarEnc: ");
   lcd.print(targetEncCount);
   while (targetEncCount > pulseCount) {
-    lcd.setCursor(0, 3);
+    lcd.setCursor(0, 2);
     lcd.print("CurEnc: ");
     lcd.print(pulseCount);
     lcd.print("     ");
     delay(3);
   }
+  stopMotors();
+}
+
+void setMotorsTurn(float remaining, int pwm = targetSpeed) {
+  if (remaining < 0) {
+    digitalWrite(Motor_L_dir_pin, Motor_forward);
+    digitalWrite(Motor_R_dir_pin, Motor_return);
+  } else {
+    digitalWrite(Motor_L_dir_pin, Motor_return);
+    digitalWrite(Motor_R_dir_pin, Motor_forward);
+  }
+  analogWrite(Motor_L_pwm_pin, pwm);
+  analogWrite(Motor_R_pwm_pin, pwm);
+}
+
+void stopMotors() {
   analogWrite(Motor_L_pwm_pin, 0);
   analogWrite(Motor_R_pwm_pin, 0);
+}
+
+void turnBy(float degrees) {
+  float prev = getCompDegree();   // raw reading, no offset needed
+  float turned = 0;               // total rotation so far, not wrapped
+  unsigned long start = millis();
+
+  lcd.setCursor(0, 1);
+  lcd.print("Start Deg: ");
+  lcd.print(prev);
+
+  while (true) {
+    float now = getCompDegree();
+    float step = now - prev;      // change since the last reading
+    if (step > 180)  step -= 360; // handle the 359 -> 0 jump
+    if (step < -180) step += 360;
+    turned += step;
+    prev = now;
+
+    float remaining = degrees - turned;
+    if (fabs(remaining) <= (float)angleTol) break;
+
+    lcd.setCursor(0, 2);
+    lcd.print("Turned: ");
+    lcd.print(turned);
+    lcd.print("    ");
+
+    setMotorsTurn(remaining);
+
+    if (millis() - start > 15000) {   // safety timeout
+      Serial.println("ERR: turn timeout");
+      break;
+    }
+  }
+  stopMotors();
+}
+
+void turnCar(float target) {
+  float deg  = fmod(getCompDegree() - compassOffset + 360, 360.0);
+  float diff = fmod(target - deg + 540, 360.0) - 180;   // -180..180
+  turnBy(diff);
 }
 
 void loop() {
@@ -284,16 +373,17 @@ void loop() {
     * COMMAND CONTROL
     */
 
-    // Empty Serial buffer when first change to ESP Mode
+    // Once when COMMAND Mode is started
     if (prevJsControl == true) {
+      // Empty Serial buffer
       while (Serial.available()) {
         Serial.read();
       }
+      // Clear LCD
+      lcd.clear();
+      lcd.setCursor(0, 0);
+      lcd.print("Command Mode");
     }
-
-    lcd.clear();
-    lcd.setCursor(0,0);
-    lcd.print("Command Mode");
 
     if (Serial.available() > 0) {
       String message = Serial.readStringUntil('\n');
@@ -302,123 +392,6 @@ void loop() {
       Serial.println(message);
 
       handleLine(message);
-
-
-      // TODO: Remove:
-      else if (find_pos > -1) {
-        Serial.println("Command = find");
-        if (colon_pos > -1) {
-          int north_pos = message.indexOf("North");
-          if (north_pos > -1) {
-              while (true) {
-              float deg = getCompDegree();
-              float diff = 360 - deg;
-
-              if (abs(diff) > angleTol) {
-                diff = fmod(diff + 540, 360.0) - 180;
-                
-                if (diff < 0) {
-                  digitalWrite(Motor_L_dir_pin, Motor_forward);
-                  digitalWrite(Motor_R_dir_pin, Motor_return);
-                  analogWrite(Motor_L_pwm_pin, 100);
-                  analogWrite(Motor_R_pwm_pin, 100);
-                } else {
-                  digitalWrite(Motor_L_dir_pin, Motor_return);
-                  digitalWrite(Motor_R_dir_pin, Motor_forward);
-                  analogWrite(Motor_L_pwm_pin, 100);
-                  analogWrite(Motor_R_pwm_pin, 100);
-
-                }
-              } else {
-                  analogWrite(Motor_L_pwm_pin, 0);
-                  analogWrite(Motor_R_pwm_pin, 0);
-                  break;
-              }
-            }
-          }
-        }
-      }
-      else if (degree_pos > -1) {
-        Serial.println("Command = Turn");
-        if (colon_pos > -1) {
-          String stat = message.substring(colon_pos + 1);
-          stat.trim();
-          int targetDegree = stat.toInt();
-
-          float prevDeg = fmod(getCompDegree() - compassOffset + 360, 360.0);
-          float turned = 0;
-
-          lcd.clear();
-          lcd.setCursor(0, 3);
-          lcd.print("TarDeg: ");
-          lcd.print(targetDegree);
-          int printCounter = 0;
-          while (true) {
-            float deg = fmod(getCompDegree() - compassOffset + 360, 360.0);
-            
-            float step = deg - prevDeg;
-            if (step > 180) step -= 360;
-            if (step < -180) step += 360;
-            turned += step;
-            prevDeg = deg;
-
-            float diff = targetDegree - turned;
-            Serial.println(diff);
-
-            if (abs(diff) > (float)angleTol) {
-
-              if (diff < 0) {
-                digitalWrite(Motor_L_dir_pin, Motor_forward);
-                digitalWrite(Motor_R_dir_pin, Motor_return);
-              } else {
-                digitalWrite(Motor_L_dir_pin, Motor_return);
-                digitalWrite(Motor_R_dir_pin, Motor_forward);
-              }
-              analogWrite(Motor_L_pwm_pin, 80);
-              analogWrite(Motor_R_pwm_pin, 80);
-            } else {
-                analogWrite(Motor_L_pwm_pin, 0);
-                analogWrite(Motor_R_pwm_pin, 0);
-                Serial.println("Pls stop!");
-                
-                break;
-            }
-
-            // Print
-            String comp = "";
-            if (deg < 0 || deg > 360) comp = "nV";
-            else if (deg < 23) comp = "N";
-            else if (deg < 68) comp = "NE";
-            else if (deg < 113) comp = "E";
-            else if (deg < 158) comp = "SE";
-            else if (deg < 203) comp = "S";
-            else if (deg < 248) comp = "SW";
-            else if (deg < 293) comp = "W";
-            else if (deg < 338) comp = "NW";
-            else comp = "N";
-
-            if (printCounter > 50) {
-              printCounter = 0;
-              lcd.setCursor(0,0);
-              lcd.print("DegDiff: ");
-              lcd.print(diff);
-              lcd.print("    ");
-              lcd.setCursor(0,1);
-              lcd.print("Compass: ");
-              lcd.print(comp);
-              lcd.print("     ");
-              lcd.setCursor(0,2);
-              lcd.print("CurDeg: ");
-              lcd.print(deg);
-              lcd.print("    ");
-            }
-            printCounter++;
-          }
-        }
-      } 
-      else {
-        Serial.println("No command found, try Print:Hi, Print:Hello or LCD:text");
-      }
     }
   }
   prevJsControl = jsControl;
