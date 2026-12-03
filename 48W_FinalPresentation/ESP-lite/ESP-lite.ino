@@ -45,10 +45,10 @@ void setup() {
 
 
   // Define custom actions/function calls for specific URLs (ie when a button press from webpage requests a particular URL)
-  server.on("/forwards5", [](){ handleMove(5); });      // When requesting URL "/forwards5", call the handleMove function with parameter 5
-  server.on("/forwards20", [](){ handleMove(20); });    // [](){ handleMove(x); } is a lambda function that contains the code  
-  server.on("/backwards5", [](){ handleMove(-5); });    // to be executed when the route is visited. These lambda functions call
-  server.on("/backwards20", [](){ handleMove(-20); });  // handleMove(x) as soon as it's triggered.
+  server.on("/forwards10", [](){ handleMove(10); });      // When requesting URL "/forwards5", call the handleMove function with parameter 5
+  server.on("/forwards50", [](){ handleMove(50); });    // [](){ handleMove(x); } is a lambda function that contains the code  
+  server.on("/backwards10", [](){ handleMove(-10); });    // to be executed when the route is visited. These lambda functions call
+  server.on("/backwards50", [](){ handleMove(-50); });  // handleMove(x) as soon as it's triggered.
   server.on("/compass", handleCompass); 
   server.on("/find", handleDirection);               // When requesting URL "/compass", call the handleCompass function
 

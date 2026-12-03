@@ -49,10 +49,10 @@ function sendSpeed(speed) {
 }
 
 // Functions for moving the motor forward and backward with specific distances
-function forwards5() { move('forwards', 5); } 		// Calling move function with separated parameters
-function forwards20() { move('forwards', 20); }		// Calling move function with separated parameters
-function backwards5() { move('backwards', 5); }		// Calling move function with separated parameters
-function backwards20() { move('backwards', 20); }	// Calling move function with separated parameters
+function forwards10() { move('forwards', 10); } 		// Calling move function with separated parameters
+function forwards50() { move('forwards', 50); }		// Calling move function with separated parameters
+function backwards10() { move('backwards', 10); }		// Calling move function with separated parameters
+function backwards50() { move('backwards', 50); }	// Calling move function with separated parameters
 
 // This is a general-purpose function that can handle different combinations of direction and distance
 function move(dir, dis) { 
