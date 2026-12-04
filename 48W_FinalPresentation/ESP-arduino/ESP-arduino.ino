@@ -10,13 +10,15 @@
 // MOTOR + ENCODER
 #define Motor_forward    0
 #define Motor_return     1
-#define Motor_L_dir_pin  7
-#define Motor_R_dir_pin  8
-#define Motor_L_pwm_pin  9
-#define Motor_R_pwm_pin  10
+#define Motor_L_dir_pin  8//7
+#define Motor_R_dir_pin  7//8
+#define Motor_L_pwm_pin  10//9
+#define Motor_R_pwm_pin  9//10
 
 const int ENC_PIN = 3;
 int targetSpeed = 255;
+float RMotorFactor = 0.9; // Factor must be [0,1]
+float LMotorFactor = 1.0; // Factor must be [0,1]
 
 
 // ENUMS
@@ -268,8 +270,8 @@ void moveCar(int distInCm) {
     digitalWrite(Motor_L_dir_pin, Motor_return);
     digitalWrite(Motor_R_dir_pin, Motor_return);   
   } 
-  analogWrite(Motor_L_pwm_pin, targetSpeed);
-  analogWrite(Motor_R_pwm_pin, targetSpeed);
+  analogWrite(Motor_L_pwm_pin, targetSpeed * LMotorFactor);
+  analogWrite(Motor_R_pwm_pin, targetSpeed * RMotorFactor);
 
   // PRINT
   lcd.setCursor(0,1);
@@ -289,15 +291,15 @@ void moveCar(int distInCm) {
 }
 
 void setMotorsTurn(float remaining, int pwm = targetSpeed) {
-  if (remaining < 0) {
+  if (remaining > 0) {
     digitalWrite(Motor_L_dir_pin, Motor_forward);
     digitalWrite(Motor_R_dir_pin, Motor_return);
   } else {
     digitalWrite(Motor_L_dir_pin, Motor_return);
     digitalWrite(Motor_R_dir_pin, Motor_forward);
   }
-  analogWrite(Motor_L_pwm_pin, pwm);
-  analogWrite(Motor_R_pwm_pin, pwm);
+  analogWrite(Motor_L_pwm_pin, pwm * LMotorFactor);
+  analogWrite(Motor_R_pwm_pin, pwm * RMotorFactor);
 }
 
 void stopMotors() {
@@ -383,7 +385,7 @@ void loop() {
     }
 
     // controlling the car with Joystick
-    float xNormalized = normalize(jsValueX, true);
+    float xNormalized = normalize(jsValueX, false);
     float yNormalized = normalize(jsValueY, true);
 
     // Arcade function
@@ -395,18 +397,18 @@ void loop() {
 
     if (left > 0){
       digitalWrite(Motor_L_dir_pin, Motor_forward);
-      analogWrite(Motor_L_pwm_pin, 255 * left);  
+      analogWrite(Motor_L_pwm_pin, 255 * left * LMotorFactor);  
     } else{
       digitalWrite(Motor_L_dir_pin, Motor_return);
-      analogWrite(Motor_L_pwm_pin, 255 * -left); 
+      analogWrite(Motor_L_pwm_pin, 255 * -left * LMotorFactor); 
     } 
 
     if (right > 0){
       digitalWrite(Motor_R_dir_pin, Motor_forward);
-      analogWrite(Motor_R_pwm_pin, 255 * right);  
+      analogWrite(Motor_R_pwm_pin, 255 * right * RMotorFactor);  
     } else{
       digitalWrite(Motor_R_dir_pin, Motor_return);
-      analogWrite(Motor_R_pwm_pin, 255 * -right); 
+      analogWrite(Motor_R_pwm_pin, 255 * -right * RMotorFactor); 
     } 
 
     lcdJs(xNormalized, yNormalized);  
